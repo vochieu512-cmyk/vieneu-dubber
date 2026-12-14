@@ -189,6 +189,7 @@ def _load_tts_runtime(repo: str, device: str, torch: Any) -> TTSRuntime:
             backbone_repo=BASE_MODEL,
             backbone_device=device,
             codec_device="cpu",
+            gguf_filename=None,
         )
         if tts is None:
             raise RuntimeError("Vieneu trả về None khi khởi tạo base model.")
