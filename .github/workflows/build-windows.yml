@@ -1,0 +1,81 @@
+name: Build Windows app
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg
+        run: choco install ffmpeg --yes --no-progress
+      - name: Install CUDA PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+      - name: Install app dependencies
+        run: |
+          python -m pip install -r requirements.txt pyinstaller
+          python -m pip install pytest
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Package application
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onedir --name VieNeuDubber `
+            --collect-all gradio `
+            --collect-all gradio_client `
+            --collect-all safehttpx `
+            --collect-all groovy `
+            --collect-all vieneu `
+            --collect-all faster_whisper `
+            --collect-all ctranslate2 `
+            --collect-all torch `
+            --collect-all torchaudio `
+            --collect-all transformers `
+            --collect-all peft `
+            --collect-all tokenizers `
+            --collect-all nvidia.cublas `
+            --collect-all nvidia.cudnn `
+            --collect-all safetensors `
+            --collect-all accelerate `
+            --collect-data gradio `
+            --collect-data safehttpx `
+            --hidden-import ctranslate2 `
+            --hidden-import faster_whisper.transcribe `
+            --hidden-import faster_whisper.vad `
+            --hidden-import tokenizers `
+            --hidden-import peft `
+            --hidden-import transformers `
+            --hidden-import nvidia.cublas.lib `
+            --hidden-import nvidia.cudnn.lib `
+            app.py
+          $ffmpegExe = Get-ChildItem "$env:ChocolateyInstall/lib" -Filter "ffmpeg.exe" -Recurse |
+            Where-Object { $_.FullName -notlike "$env:ChocolateyInstall/bin/*" } |
+            Select-Object -First 1
+          if (-not $ffmpegExe) { throw "Could not locate the installed FFmpeg executable." }
+          $ffmpegDir = $ffmpegExe.Directory.FullName
+          Copy-Item "$ffmpegDir/ffmpeg.exe" dist/VieNeuDubber/
+          Copy-Item "$ffmpegDir/ffprobe.exe" dist/VieNeuDubber/
+          Get-ChildItem $ffmpegDir -Filter "*.dll" | Copy-Item -Destination dist/VieNeuDubber/
+          Copy-Item README.md, LICENSE dist/VieNeuDubber/
+      - name: Self-test packaged app
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          & dist/VieNeuDubber/VieNeuDubber.exe --self-test 2>&1 | Tee-Object -FilePath self-test.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VieNeuDubber-Windows
+          path: dist/VieNeuDubber/
+          if-no-files-found: error
