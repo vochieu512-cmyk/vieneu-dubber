@@ -23,6 +23,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+      - name: Build llama-cpp-python CPU wheel
+        run: |
+          python -m pip install cmake ninja
+          $env:CMAKE_ARGS = "-DGGML_CUDA=OFF"
+          python -m pip install --no-binary=llama-cpp-python llama-cpp-python==0.3.16
       - name: Install app dependencies
         run: |
           python -m pip install -r requirements.txt pyinstaller
