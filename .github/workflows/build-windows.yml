@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -81,6 +83,66 @@ jobs:
         continue-on-error: true
         run: |
           & dist/VieNeuDubber/VieNeuDubber.exe --self-test 2>&1 | Tee-Object -FilePath self-test.log
+      - name: Prepare public release archive
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          @'
+          import hashlib
+          import zipfile
+          from pathlib import Path
+
+          root = Path("dist/VieNeuDubber")
+          archive = Path("release-assets/VieNeuDubber-Windows.zip")
+          archive.parent.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as output:
+              for file_path in sorted(root.rglob("*")):
+                  if file_path.is_file():
+                      output.write(file_path, file_path.relative_to(root.parent))
+
+          part_size = 1_800_000_000
+          with archive.open("rb") as source:
+              index = 1
+              while chunk := source.read(part_size):
+                  part_path = archive.parent / f"VieNeuDubber-Windows.zip.{index:03d}"
+                  part_path.write_bytes(chunk)
+                  index += 1
+          parts = sorted(archive.parent.glob("VieNeuDubber-Windows.zip.*"))
+
+          digest = hashlib.sha256()
+          with archive.open("rb") as source:
+              for chunk in iter(lambda: source.read(8 * 1024 * 1024), b""):
+                  digest.update(chunk)
+          archive.unlink()
+
+          join_command = "copy /b " + "+".join(part.name for part in parts) + " VieNeuDubber-Windows.zip"
+          notes = f"""## Windows download
+
+          The Windows bundle is split into parts to fit GitHub Release per-file size limits. Download every `VieNeuDubber-Windows.zip.NNN` asset into one folder.
+
+          In Command Prompt, join the parts with:
+
+          `{join_command}`
+
+          Then extract `VieNeuDubber-Windows.zip` and run `VieNeuDubber/VieNeuDubber.exe`.
+
+          SHA-256 of the joined ZIP: `{digest.hexdigest()}`
+          """
+          Path("release-notes.md").write_text(notes, encoding="utf-8")
+          '@ | python -
+      - name: Publish public Windows release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "windows-$env:GITHUB_RUN_NUMBER"
+          $assets = Get-ChildItem release-assets/VieNeuDubber-Windows.zip.* | ForEach-Object { $_.FullName }
+          gh release create $tag @assets `
+            --repo $env:GITHUB_REPOSITORY `
+            --title "VieNeu Dubber Windows $env:GITHUB_RUN_NUMBER" `
+            --notes-file release-notes.md
       - uses: actions/upload-artifact@v4
         with:
           name: VieNeuDubber-Windows
