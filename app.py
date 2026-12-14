@@ -570,6 +570,15 @@ def dub_video(
 def run_self_test() -> int:
     print(f"Python: {sys.version.split()[0]}")
     try:
+        import llama_cpp
+
+        llama_cpp_version = getattr(llama_cpp, "__version__", "unknown")
+        print(f"llama_cpp: {llama_cpp_version}")
+    except Exception as exc:
+        logging.exception("Unable to import llama_cpp.")
+        print(f"llama_cpp: FAILED to import ({type(exc).__name__}: {exc})")
+
+    try:
         import torch
 
         print(f"torch: {torch.__version__}")

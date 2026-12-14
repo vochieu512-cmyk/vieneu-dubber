@@ -45,6 +45,7 @@ jobs:
             --collect-all transformers `
             --collect-all peft `
             --collect-all tokenizers `
+            --collect-all llama_cpp `
             --collect-all nvidia.cublas `
             --collect-all nvidia.cudnn `
             --collect-all safetensors `
@@ -57,6 +58,7 @@ jobs:
             --hidden-import tokenizers `
             --hidden-import peft `
             --hidden-import transformers `
+            --hidden-import llama_cpp `
             --hidden-import nvidia.cublas.lib `
             --hidden-import nvidia.cudnn.lib `
             app.py

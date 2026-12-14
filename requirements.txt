@@ -1,3 +1,5 @@
+--extra-index-url https://pnnbao97.github.io/llama-cpp-python-v0.3.16/cpu/
+llama-cpp-python==0.3.16
 gradio
 faster-whisper
 numpy
